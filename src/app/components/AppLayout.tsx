@@ -1,25 +1,34 @@
 import { Outlet, useLocation, useNavigate } from "react-router";
-import { ChevronRight, Radio } from "lucide-react";
+import type { ReactNode } from "react";
+import { ChevronRight, Headphones, Radio, Sparkles } from "lucide-react";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import BottomNav from "./BottomNav";
 import { NAV_ITEMS } from "../navigation";
-import { SOUND_PROFILES } from "../data/audioData";
+import { useMvpFlow } from "../state/mvpFlow";
 
-const DEVICE_NAME = "FiiO Q7";
 const BATTERY_LEVEL = 78;
-const IS_CONNECTED = true;
-const ACTIVE_PROFILE_ID = "bass-head";
-
-const activeProfile =
-  SOUND_PROFILES.find((profile) => profile.id === ACTIVE_PROFILE_ID) ??
-  SOUND_PROFILES[0];
 
 export default function AppLayout() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const activeRoute =
-    NAV_ITEMS.find((item) => item.path === pathname) ?? NAV_ITEMS[0];
+  const { connected, selectedDac, selectedHeadphone, selectedPreset, lastSavedAt } =
+    useMvpFlow();
+
+  if (pathname.startsWith("/connect-dac")) {
+    return <Outlet />;
+  }
+
+  const activeRouteLabel =
+    NAV_ITEMS.find((item) => item.path === pathname)?.label ??
+    (pathname === "/settings" ? "Backlog" : NAV_ITEMS[0].label);
+
+  const savedLabel = lastSavedAt
+    ? new Date(lastSavedAt).toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+    : "Not saved yet";
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-background text-foreground">
@@ -43,15 +52,15 @@ export default function AppLayout() {
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <p className="text-xs uppercase tracking-widest text-muted-foreground">
-                      Device
+                      Connection
                     </p>
-                    <p className="mt-1 text-base">{DEVICE_NAME}</p>
+                    <p className="mt-1 text-base">{connected ? "DAC connected" : "Ready to connect"}</p>
                   </div>
                   <Badge
-                    variant={IS_CONNECTED ? "secondary" : "outline"}
+                    variant={connected ? "secondary" : "outline"}
                     className="rounded-full px-3 py-1"
                   >
-                    {IS_CONNECTED ? "Connected" : "Offline"}
+                    {connected ? "Connected" : "Offline"}
                   </Badge>
                 </div>
 
@@ -110,14 +119,28 @@ export default function AppLayout() {
             <div className="mt-auto px-4 pb-6">
               <div className="rounded-3xl border border-border/70 bg-background/70 p-4">
                 <p className="text-[10px] uppercase tracking-[0.35em] text-muted-foreground">
-                  Now tuned
+                  Current stack
                 </p>
-                <p className="mt-2 text-base">{activeProfile.name}</p>
-                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                  {activeProfile.description}
-                </p>
+                <div className="mt-3 space-y-3">
+                  <SummaryRow
+                    icon={<Radio className="h-4 w-4" />}
+                    label="DAC"
+                    value={selectedDac.name}
+                  />
+                  <SummaryRow
+                    icon={<Headphones className="h-4 w-4" />}
+                    label="Headphone"
+                    value={selectedHeadphone.name}
+                  />
+                  <SummaryRow
+                    icon={<Sparkles className="h-4 w-4" />}
+                    label="Preset"
+                    value={selectedPreset.name}
+                  />
+                  <SummaryRow label="Last save" value={savedLabel} />
+                </div>
                 <div className="mt-4 flex h-10 items-end gap-1">
-                  {activeProfile.eqShape.map((height, index) => (
+                  {selectedPreset.eqShape.map((height, index) => (
                     <span
                       key={index}
                       className="flex-1 rounded-full bg-primary/40"
@@ -129,9 +152,9 @@ export default function AppLayout() {
                   <Button
                     size="sm"
                     className="flex-1 rounded-xl"
-                    onClick={() => navigate("/profiles")}
+                    onClick={() => navigate("/headphones")}
                   >
-                    Profiles
+                    Headphones
                   </Button>
                   <Button
                     size="sm"
@@ -151,13 +174,13 @@ export default function AppLayout() {
           <header className="hidden items-center justify-between px-4 pt-6 lg:flex lg:px-8">
             <div>
               <p className="text-[10px] uppercase tracking-[0.35em] text-muted-foreground">
-                Desktop Layer
+                MVP v1
               </p>
-              <h2 className="mt-2 text-2xl tracking-tight">{activeRoute.label}</h2>
+              <h2 className="mt-2 text-2xl tracking-tight">{activeRouteLabel}</h2>
             </div>
             <div className="flex items-center gap-2">
               <Badge variant="secondary" className="rounded-full px-3 py-1">
-                {IS_CONNECTED ? "Connected" : "Offline"}
+                {connected ? "Connected" : "Offline"}
               </Badge>
               <Badge variant="outline" className="rounded-full px-3 py-1">
                 {BATTERY_LEVEL}% Battery
@@ -172,6 +195,26 @@ export default function AppLayout() {
       </div>
 
       <BottomNav />
+    </div>
+  );
+}
+
+function SummaryRow({
+  label,
+  value,
+  icon,
+}: {
+  label: string;
+  value: string;
+  icon?: ReactNode;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-2xl border border-border/60 bg-background/70 px-3 py-2.5">
+      <div className="flex items-center gap-2 text-xs uppercase tracking-[0.2em] text-muted-foreground">
+        {icon && <span className="text-primary">{icon}</span>}
+        <span>{label}</span>
+      </div>
+      <span className="max-w-[140px] truncate text-sm">{value}</span>
     </div>
   );
 }

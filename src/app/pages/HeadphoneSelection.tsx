@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { useNavigate } from "react-router";
-import { ArrowLeft, Check, Headphones, Search } from "lucide-react";
+import { ArrowLeft, Check, Headphones, Search, ChevronRight } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Badge } from "../components/ui/badge";
 import { HEADPHONES, type HeadphoneType } from "../data/audioData";
+import { useMvpFlow } from "../state/mvpFlow";
 
 const FILTERS: (HeadphoneType | "All")[] = ["All", "Wired", "Wireless", "IEM"];
 
@@ -39,7 +40,7 @@ const BRAND_COLORS: Record<string, string> = {
 
 export default function HeadphoneSelection() {
   const navigate = useNavigate();
-  const [selectedId, setSelectedId] = useState("sony-xm5");
+  const { selectedHeadphoneId, selectedHeadphone, selectHeadphone } = useMvpFlow();
   const [activeFilter, setActiveFilter] = useState<HeadphoneType | "All">("All");
   const [search, setSearch] = useState("");
 
@@ -51,24 +52,36 @@ export default function HeadphoneSelection() {
       h.brand.toLowerCase().includes(search.toLowerCase());
     return matchType && matchSearch;
   });
+  const activeHeadphoneId = selectedHeadphoneId ?? selectedHeadphone.id;
+  const handleContinue = () => {
+    if (!selectedHeadphoneId) {
+      selectHeadphone(selectedHeadphone.id);
+    }
 
-  const selectedHeadphone =
-    HEADPHONES.find((headphone) => headphone.id === selectedId) ?? HEADPHONES[0];
+    navigate("/presets");
+  };
 
   return (
     <div className="w-full">
       <div className="mx-auto max-w-7xl space-y-6">
-        <div className="flex items-center gap-4">
-          <button
-            onClick={() => navigate(-1)}
-            className="flex h-10 w-10 items-center justify-center rounded-2xl border border-border bg-card transition-colors hover:border-primary/30"
-          >
-            <ArrowLeft className="h-5 w-5" />
-          </button>
-          <div>
-            <h1 className="text-2xl tracking-tight sm:text-3xl">Headphones</h1>
-            <p className="text-sm text-muted-foreground">Pick your listening device</p>
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <button
+              onClick={() => navigate("/")}
+              className="flex h-10 w-10 items-center justify-center rounded-2xl border border-border bg-card transition-colors hover:border-primary/30"
+            >
+              <ArrowLeft className="h-5 w-5" />
+            </button>
+            <div>
+              <h1 className="text-2xl tracking-tight sm:text-3xl">Headphones</h1>
+              <p className="text-sm text-muted-foreground">
+                Step 2 of 4. Pick the headphone you want to tune.
+              </p>
+            </div>
           </div>
+          <Badge variant="secondary" className="rounded-full px-3 py-1">
+            MVP only
+          </Badge>
         </div>
 
         <div className="grid gap-6 lg:grid-cols-[300px_minmax(0,1fr)]">
@@ -84,7 +97,7 @@ export default function HeadphoneSelection() {
                   placeholder="Search by name or brand..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="h-12 w-full rounded-2xl border border-border bg-background pl-11 pr-4 text-sm placeholder:text-muted-foreground focus:outline-none focus:border-primary/50"
+                  className="h-12 w-full rounded-2xl border border-border bg-background pl-11 pr-4 text-sm placeholder:text-muted-foreground focus:border-primary/50 focus:outline-none"
                 />
               </div>
             </div>
@@ -142,11 +155,11 @@ export default function HeadphoneSelection() {
             {filtered.length > 0 && (
               <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
                 {filtered.map((hp) => {
-                  const isSelected = hp.id === selectedId;
+                  const isSelected = hp.id === activeHeadphoneId;
                   return (
                     <button
                       key={hp.id}
-                      onClick={() => setSelectedId(hp.id)}
+                      onClick={() => selectHeadphone(hp.id)}
                       className={`rounded-3xl border p-4 text-left transition-all duration-200 ${
                         isSelected
                           ? "border-primary bg-primary/5"
@@ -181,9 +194,9 @@ export default function HeadphoneSelection() {
             )}
 
             <div className="flex justify-end pt-2">
-              <Button size="lg" className="w-full sm:w-auto" onClick={() => navigate("/")}>
-                <Check className="h-5 w-5" />
-                Confirm Selection
+              <Button size="lg" className="w-full sm:w-auto" onClick={handleContinue}>
+                Continue to Presets
+                <ChevronRight className="h-5 w-5" />
               </Button>
             </div>
           </section>

@@ -1,7 +1,7 @@
 import {
   Headphones,
   Home,
-  Settings,
+  Radio,
   SlidersHorizontal,
   Sparkles,
   type LucideIcon,
@@ -14,9 +14,9 @@ export type NavItem = {
 };
 
 export const NAV_ITEMS: NavItem[] = [
-  { path: "/", icon: Home, label: "Home" },
+  { path: "/", icon: Home, label: "Dashboard" },
+  { path: "/connect-dac", icon: Radio, label: "Connect" },
   { path: "/headphones", icon: Headphones, label: "Headphones" },
-  { path: "/profiles", icon: Sparkles, label: "Sound" },
+  { path: "/presets", icon: Sparkles, label: "Presets" },
   { path: "/eq", icon: SlidersHorizontal, label: "EQ" },
-  { path: "/settings", icon: Settings, label: "Settings" },
 ];

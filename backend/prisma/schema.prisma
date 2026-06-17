@@ -1,0 +1,79 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// For SQLite compatibility, enums are represented as plain strings.
+
+model User {
+  id           String         @id @default(cuid())
+  email        String         @unique
+  passwordHash String
+  role         String         @default("user")
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  sessions     TuningSession[]
+}
+
+model DACDevice {
+  id              String         @id @default(cuid())
+  deviceId        String         @unique
+  name            String
+  manufacturer    String?
+  firmwareVersion String?
+  status          String?
+  createdAt       DateTime       @default(now())
+  sessions        TuningSession[]
+}
+
+model Headphone {
+  id       String             @id @default(cuid())
+  brand    String
+  model    String
+  type     String
+  createdAt DateTime          @default(now())
+  profiles HeadphoneProfile[]
+  presets  Preset[]
+  sessions TuningSession[]
+  @@unique([brand, model], map: "brand_model")
+}
+
+model HeadphoneProfile {
+  id         String   @id @default(cuid())
+  headphone  Headphone @relation(fields: [headphoneId], references: [id])
+  headphoneId String
+  profileName String
+  targetCurve String?
+  sampleRate Int?
+  gain       Float?
+  preamp     Float?
+  createdAt  DateTime @default(now())
+}
+
+model Preset {
+  id          String    @id @default(cuid())
+  headphone   Headphone @relation(fields: [headphoneId], references: [id])
+  headphoneId String
+  name        String
+  description String?
+  sessions    TuningSession[]
+}
+
+model TuningSession {
+  id          String        @id @default(cuid())
+  user        User          @relation(fields: [userId], references: [id])
+  userId      String
+  dac         DACDevice     @relation(fields: [dacId], references: [id])
+  dacId       String
+  headphone   Headphone     @relation(fields: [headphoneId], references: [id])
+  headphoneId String
+  preset      Preset?       @relation(fields: [presetId], references: [id])
+  presetId    String?
+  status      String
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+}

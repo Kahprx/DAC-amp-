@@ -14,29 +14,11 @@ export interface SoundProfile {
   name: string;
   tagline: string;
   description: string;
-  genres: string[];
-  eqShape: number[]; // 8 bars, 0-100 representing frequency energy
+  tags: string[];
+  eqShape: number[];
   color: string;
   accentClass: string;
 }
-
-export const GENRES = [
-  "All",
-  "Lyrical Rap",
-  "Trap",
-  "Melodic Rap",
-  "Drill",
-  "R&B",
-  "EDM",
-  "House",
-  "Techno",
-  "K-Pop",
-  "J-Pop",
-  "Classical",
-  "Acoustic",
-  "Podcast",
-  "Gaming",
-];
 
 export const HEADPHONES: Headphone[] = [
   {
@@ -139,64 +121,44 @@ export const HEADPHONES: Headphone[] = [
 
 export const SOUND_PROFILES: SoundProfile[] = [
   {
-    id: "pure",
-    name: "Pure Sound",
-    tagline: "Natural & balanced",
-    description: "Hear music exactly as the artist intended — no coloring, just truth.",
-    genres: ["Classical", "Acoustic", "Podcast", "Lyrical Rap"],
-    eqShape: [45, 48, 50, 50, 50, 50, 48, 45],
-    color: "#636366",
-    accentClass: "from-muted/60 to-muted/20",
+    id: "original",
+    name: "Original",
+    tagline: "Neutral baseline",
+    description: "Flat tuning for a clean starting point before you make changes.",
+    tags: ["Reference", "Flat", "Safe"],
+    eqShape: [50, 50, 50, 50, 50, 50, 50, 50],
+    color: "#71717A",
+    accentClass: "from-zinc-950/35 to-zinc-900/10",
   },
   {
-    id: "bass-head",
-    name: "Bass Head",
-    tagline: "Deep & powerful",
-    description: "Feel the bass in your chest. Heavy lows for maximum impact.",
-    genres: ["Trap", "Drill", "EDM", "House", "Techno"],
+    id: "bass-boost",
+    name: "Bass Boost",
+    tagline: "Deep & punchy",
+    description: "Adds low-end weight for hip-hop, EDM, and casual listening.",
+    tags: ["Bass", "EDM", "Gaming"],
     eqShape: [95, 85, 65, 45, 40, 42, 38, 35],
     color: "#FF6B35",
     accentClass: "from-orange-950/40 to-orange-900/10",
   },
   {
     id: "vocal",
-    name: "Vocal Clarity",
-    tagline: "Every word comes alive",
-    description: "Enhanced mids bring vocals forward — perfect for lyrics and spoken word.",
-    genres: ["Lyrical Rap", "R&B", "K-Pop", "J-Pop", "Podcast", "Melodic Rap"],
+    name: "Vocal",
+    tagline: "Clear mids",
+    description: "Pulls voices forward for podcasts, rap, and acoustic tracks.",
+    tags: ["Vocals", "Podcast", "R&B"],
     eqShape: [40, 45, 65, 85, 80, 70, 55, 40],
     color: "#BF5AF2",
     accentClass: "from-purple-950/40 to-purple-900/10",
   },
   {
-    id: "wide-stage",
-    name: "Wide Stage",
-    tagline: "Spacious & immersive",
-    description: "Expansive soundstage that puts you inside the performance.",
-    genres: ["Classical", "Gaming", "Acoustic", "EDM"],
+    id: "gaming",
+    name: "Gaming",
+    tagline: "Wide stage",
+    description: "Expands spatial cues for footsteps, positioning, and immersion.",
+    tags: ["Gaming", "Movies", "Spatial"],
     eqShape: [45, 42, 50, 52, 60, 72, 85, 80],
     color: "#0A84FF",
     accentClass: "from-blue-950/40 to-blue-900/10",
-  },
-  {
-    id: "warm",
-    name: "Warm & Smooth",
-    tagline: "Relaxed & easy",
-    description: "Softer highs and rich mids for a smooth, fatigue-free listen.",
-    genres: ["Melodic Rap", "R&B", "Acoustic", "J-Pop"],
-    eqShape: [60, 65, 68, 70, 65, 50, 38, 30],
-    color: "#FF9F0A",
-    accentClass: "from-amber-950/40 to-amber-900/10",
-  },
-  {
-    id: "gaming",
-    name: "Gaming Edge",
-    tagline: "Precise & tactical",
-    description: "Pinpoint footsteps, clear communication, total spatial awareness.",
-    genres: ["Gaming"],
-    eqShape: [60, 55, 50, 55, 65, 80, 90, 85],
-    color: "#30D158",
-    accentClass: "from-green-950/40 to-green-900/10",
   },
 ];
 
@@ -212,6 +174,8 @@ export const EQ_BANDS = [
   { freq: "8k", label: "8 kHz" },
   { freq: "16k", label: "16 kHz" },
 ];
+
+export const LATER_FEATURES = ["AI EQ", "Cloud Sync", "Community", "Firmware Update"];
 
 export const LANGUAGES = [
   { code: "en", label: "English", flag: "EN" },

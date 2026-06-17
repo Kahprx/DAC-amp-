@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect } from "react";
 import { RouterProvider } from "react-router";
 import { router } from "./routes";
+import { MvpFlowProvider } from "./state/mvpFlow";
 
 export type Theme = "dark" | "light";
 
@@ -24,13 +25,15 @@ export default function App() {
 
   return (
     <ThemeContext.Provider value={{ theme, toggleTheme }}>
-      {/* MARKER-MAKE-KIT-INVOKED */}
-      <div
-        className={`${theme} min-h-screen bg-background text-foreground antialiased overflow-x-hidden`}
-        style={{ fontFamily: "'Figtree', system-ui, sans-serif" }}
-      >
-        <RouterProvider router={router} />
-      </div>
+      <MvpFlowProvider>
+        {/* MARKER-MAKE-KIT-INVOKED */}
+        <div
+          className={`${theme} min-h-screen bg-background text-foreground antialiased overflow-x-hidden`}
+          style={{ fontFamily: "'Figtree', system-ui, sans-serif" }}
+        >
+          <RouterProvider router={router} />
+        </div>
+      </MvpFlowProvider>
     </ThemeContext.Provider>
   );
 }
