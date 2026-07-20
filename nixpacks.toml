@@ -1,16 +1,16 @@
 [variables]
 DATABASE_URL = "file:./dev.db"
 
-[phases.install]
+[phases.setup]
 cmds = [
   "npm install --prefix backend",
-  "npm --prefix backend exec -- prisma generate"
+  "cd backend && npx prisma generate && cd .."
 ]
 
 [phases.build]
 cmds = [
   "npm run build",
-  "npm --prefix backend run build"
+  "cd backend && npm run build && cd .."
 ]
 
 [start]
