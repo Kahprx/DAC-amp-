@@ -7,27 +7,217 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// For SQLite compatibility, enums are represented as plain strings.
-
 model User {
-  id           String         @id @default(cuid())
-  email        String         @unique
-  passwordHash String
-  role         String         @default("user")
-  createdAt    DateTime       @default(now())
-  updatedAt    DateTime       @updatedAt
-  sessions     TuningSession[]
+  id            String          @id @default(cuid())
+  email         String          @unique
+  name          String
+  passwordHash  String?
+  avatar        String?
+  googleId      String?         @unique
+  appleId       String?         @unique
+  role          String          @default("user")
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  sessions      TuningSession[]
+  profiles      AudioProfile[]
+  posts         CommunityPost[]
+  comments      Comment[]
+  likes         Like[]
+  purchases     Purchase[]
+  chatMessages  ChatMessage[]
 }
 
-model DACDevice {
-  id              String         @id @default(cuid())
-  deviceId        String         @unique
+model AudioProfile {
+  id              String          @id @default(cuid())
+  userId          String
+  user            User            @relation(fields: [userId], references: [id])
   name            String
-  manufacturer    String?
+  description     String?
+  type            String          @default("custom")
+  gain            Float           @default(0)
+  sampleRate      Int?
+  bitDepth        Int?
+  isActive        Boolean         @default(false)
+  eqBands         EqBand[]
+  simpleMode      SimpleMode?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+}
+
+model EqBand {
+  id          String      @id @default(cuid())
+  profileId   String
+  profile     AudioProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  frequency   Float
+  gain        Float       @default(0)
+  q           Float       @default(0.7)
+  filterType  String      @default("peak")
+  enabled     Boolean     @default(true)
+  bandIndex   Int
+}
+
+model SimpleMode {
+  id          String      @id @default(cuid())
+  profileId   String      @unique
+  profile     AudioProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  bass        Int         @default(50)
+  mid         Int         @default(50)
+  treble      Int         @default(50)
+  width       Int         @default(50)
+  clarity     Int         @default(50)
+  warmth      Int         @default(50)
+}
+
+model Device {
+  id              String          @id @default(cuid())
+  userId          String?
+  deviceId        String          @unique
+  name            String
+  productName     String?
+  vendorId        String?
+  productId       String?
+  serialNumber    String?
+  transport       String          @default("webusb")
+  sampleRate      Int?
+  bitDepth        Int?
+  outputGain      Float?
+  temperature     Float?
+  cpuUsage        Float?
   firmwareVersion String?
-  status          String?
-  createdAt       DateTime       @default(now())
+  isConnected     Boolean         @default(false)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
   sessions        TuningSession[]
+}
+
+model DeviceSettings {
+  id            String  @id @default(cuid())
+  userId        String  @unique
+  outputMode    String  @default("usb")
+  gainMode      String  @default("low")
+  filterPreset  String  @default("fast")
+  sampleRate    Int     @default(44100)
+  bitDepth      Int     @default(24)
+  bufferSize    Int     @default(256)
+  cloudSync     Boolean @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model FirmwareVersion {
+  id          String   @id @default(cuid())
+  version     String
+  description String?
+  releaseDate DateTime @default(now())
+  fileUrl     String?
+  size        Int?
+  mandatory   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+}
+
+model FirmwareUpdate {
+  id          String   @id @default(cuid())
+  deviceId    String
+  fromVersion String
+  toVersion   String
+  status      String   @default("downloading")
+  progress    Int      @default(0)
+  startedAt   DateTime @default(now())
+  completedAt DateTime?
+  createdAt   DateTime @default(now())
+}
+
+model CommunityPost {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id])
+  title     String
+  content   String
+  tags      String    @default("")
+  likesCount Int      @default(0)
+  commentsCount Int   @default(0)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  comments  Comment[]
+  likes     Like[]
+}
+
+model Comment {
+  id        String    @id @default(cuid())
+  postId    String
+  post      CommunityPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User      @relation(fields: [userId], references: [id])
+  content   String
+  createdAt DateTime  @default(now())
+}
+
+model Like {
+  id        String    @id @default(cuid())
+  postId    String
+  post      CommunityPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User      @relation(fields: [userId], references: [id])
+  createdAt DateTime  @default(now())
+  @@unique([postId, userId])
+}
+
+model MarketplaceItem {
+  id          String     @id @default(cuid())
+  name        String
+  description String?
+  author      String
+  price       Float      @default(0)
+  type        String     @default("EQ Preset")
+  image       String?
+  rating      Float      @default(0)
+  sales       Int        @default(0)
+  fileUrl     String?
+  active      Boolean    @default(true)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  purchases   Purchase[]
+}
+
+model Purchase {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id])
+  itemId      String
+  item        MarketplaceItem @relation(fields: [itemId], references: [id])
+  price       Float
+  createdAt   DateTime  @default(now())
+  @@unique([userId, itemId])
+}
+
+model ChatMessage {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  role      String   @default("user")
+  content   String
+  createdAt DateTime @default(now())
+}
+
+model TuningSession {
+  id          String   @id @default(cuid())
+  user        User     @relation(fields: [userId], references: [id])
+  userId      String
+  device      Device   @relation(fields: [deviceId], references: [id])
+  deviceId    String
+  status      String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  type      String
+  title     String
+  message   String?
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
 }
 
 model Headphone {
@@ -35,45 +225,29 @@ model Headphone {
   brand    String
   model    String
   type     String
+  imageUrl String?
   createdAt DateTime          @default(now())
   profiles HeadphoneProfile[]
   presets  Preset[]
-  sessions TuningSession[]
-  @@unique([brand, model], map: "brand_model")
+  @@unique([brand, model])
 }
 
 model HeadphoneProfile {
-  id         String   @id @default(cuid())
-  headphone  Headphone @relation(fields: [headphoneId], references: [id])
+  id          String   @id @default(cuid())
   headphoneId String
+  headphone   Headphone @relation(fields: [headphoneId], references: [id])
   profileName String
   targetCurve String?
-  sampleRate Int?
-  gain       Float?
-  preamp     Float?
-  createdAt  DateTime @default(now())
+  sampleRate  Int?
+  gain        Float?
+  preamp      Float?
+  createdAt   DateTime @default(now())
 }
 
 model Preset {
-  id          String    @id @default(cuid())
-  headphone   Headphone @relation(fields: [headphoneId], references: [id])
+  id          String   @id @default(cuid())
   headphoneId String
+  headphone   Headphone @relation(fields: [headphoneId], references: [id])
   name        String
   description String?
-  sessions    TuningSession[]
-}
-
-model TuningSession {
-  id          String        @id @default(cuid())
-  user        User          @relation(fields: [userId], references: [id])
-  userId      String
-  dac         DACDevice     @relation(fields: [dacId], references: [id])
-  dacId       String
-  headphone   Headphone     @relation(fields: [headphoneId], references: [id])
-  headphoneId String
-  preset      Preset?       @relation(fields: [presetId], references: [id])
-  presetId    String?
-  status      String
-  createdAt   DateTime      @default(now())
-  updatedAt   DateTime      @updatedAt
 }

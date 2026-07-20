@@ -1,10 +1,10 @@
 import { Router } from 'express'
 import * as ctrl from '../controllers/sessionController'
-import { authenticate } from '../middleware/auth'
+import { requireAuth } from '../middleware/auth'
 
 const router = Router()
 
-router.post('/select-headphone', authenticate, ctrl.selectHeadphone)
-router.get('/current', authenticate, ctrl.getCurrentSession)
+router.post('/select-headphone', requireAuth, ctrl.selectHeadphone)
+router.get('/current', requireAuth, ctrl.getCurrentSession)
 
 export default router
