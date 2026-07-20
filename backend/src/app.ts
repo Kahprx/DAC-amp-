@@ -1,5 +1,6 @@
 import express from 'express'
 import cors from 'cors'
+import path from 'path'
 import routes from './routes'
 import swaggerUi from 'swagger-ui-express'
 import swaggerSpec from './docs/swagger'
@@ -14,6 +15,15 @@ app.use('/api', routes)
 
 // simple health
 app.get('/health', (_req, res) => res.json({ ok: true }))
+
+// serve frontend static build in production
+const distDir = path.join(__dirname, '../../dist')
+app.use(express.static(distDir))
+
+// SPA fallback — serve index.html for non-API routes
+app.get('*', (_req, res) => {
+  res.sendFile(path.join(distDir, 'index.html'))
+})
 
 // central error handler
 app.use((err: any, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
