@@ -67,7 +67,7 @@ export default function HeadphoneSelection() {
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-center gap-4">
             <button
-              onClick={() => navigate("/")}
+              onClick={() => navigate("/dashboard")}
               className="flex h-10 w-10 items-center justify-center rounded-2xl border border-border bg-card transition-colors hover:border-primary/30"
             >
               <ArrowLeft className="h-5 w-5" />

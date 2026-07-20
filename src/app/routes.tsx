@@ -1,30 +1,46 @@
-import { Navigate, createBrowserRouter } from "react-router";
-import AppLayout from "./components/AppLayout";
+import { BrowserRouter, Routes, Route } from "react-router";
+import AppShell from "./components/layout/AppShell";
+import Login from "./pages/auth/Login";
+import Register from "./pages/auth/Register";
 import Dashboard from "./pages/Dashboard";
-import DacConnect from "./pages/DacConnect";
-import DacPermission from "./pages/DacPermission";
-import HeadphoneSelection from "./pages/HeadphoneSelection";
-import Presets from "./pages/Presets";
-import EQEditor from "./pages/EQEditor";
-import DeviceSettings from "./pages/DeviceSettings";
+import ProfileList from "./pages/Profiles/ProfileList";
+import SimpleMode from "./pages/Profiles/SimpleMode";
+import EQPage from "./pages/EQ";
+import Settings from "./pages/Settings";
+import Firmware from "./pages/Firmware";
+import Community from "./pages/Community";
+import Marketplace from "./pages/Marketplace";
+import AIAssistant from "./pages/AIAssistant";
+import Visualization from "./pages/Visualization";
+import DeviceSettings from "./pages/Device/DeviceSettings";
+import { useUIStore } from "./store/uiStore";
+import { useAuthStore } from "./store/authStore";
 
-function LegacyProfilesRedirect() {
-  return <Navigate to="/presets" replace />;
+function AppRouter() {
+  const activeView = useUIStore((s) => s.activeView);
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+
+  const pages: Record<string, React.ReactNode> = {
+    dashboard: <Dashboard />,
+    profiles: <ProfileList />,
+    simple: <SimpleMode />,
+    eq: <EQPage />,
+    spectrum: <EQPage />,
+    visualization: <Visualization />,
+    settings: <Settings />,
+    firmware: <Firmware />,
+    community: <Community />,
+    marketplace: <Marketplace />,
+    ai: <AIAssistant />,
+    device: <DeviceSettings />,
+  };
+
+  if (!isAuthenticated) {
+    if (activeView === "auth") return <Register />;
+    return <Login />;
+  }
+
+  return <AppShell>{pages[activeView] || <Dashboard />}</AppShell>;
 }
 
-export const router = createBrowserRouter([
-  {
-    path: "/",
-    Component: AppLayout,
-    children: [
-      { index: true, Component: Dashboard },
-      { path: "connect-dac", Component: DacConnect },
-      { path: "connect-dac/pair", Component: DacPermission },
-      { path: "headphones", Component: HeadphoneSelection },
-      { path: "presets", Component: Presets },
-      { path: "profiles", Component: LegacyProfilesRedirect },
-      { path: "eq", Component: EQEditor },
-      { path: "settings", Component: DeviceSettings },
-    ],
-  },
-]);
+export default AppRouter;

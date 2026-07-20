@@ -1,339 +1,242 @@
-import type { ReactNode } from "react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router";
-import { ArrowLeft, Cable, Check, ChevronRight, Plus, Radio, ShieldCheck, Usb } from "lucide-react";
-import { Badge } from "../components/ui/badge";
-import { Button } from "../components/ui/button";
-import { DAC_DEVICES, DAC_HELP_NOTES } from "../data/dacData";
+import {
+  Loader, Check, X,
+  Sparkles, Shield, Radio,
+} from "lucide-react";
 import { useMvpFlow } from "../state/mvpFlow";
-import { getHeadphones } from "../../lib/api";
+import { setDevice } from "../utils/deviceStore";
+import { clearEqCache } from "../utils/walkplayHid";
+
+const SVG_STYLES = `
+@keyframes cableIn {
+  0%, 10% { transform: translateX(-90px); opacity: 0; }
+  18% { opacity: 1; }
+  25%, 72% { transform: translateX(0); opacity: 1; }
+  82%, 100% { transform: translateX(-90px); opacity: 0; }
+}
+@keyframes ledOn {
+  0%, 24% { opacity: 0.15; }
+  32%, 72% { opacity: 1; }
+  82%, 100% { opacity: 0.15; }
+}
+@keyframes wave1 {
+  0%, 30% { opacity: 0; transform: scale(0.6); }
+  42% { opacity: 0.5; }
+  65% { opacity: 0.1; transform: scale(1.25); }
+  80%, 100% { opacity: 0; transform: scale(1.35); }
+}
+@keyframes wave2 {
+  0%, 38% { opacity: 0; transform: scale(0.6); }
+  50% { opacity: 0.35; }
+  70% { opacity: 0.08; transform: scale(1.2); }
+  85%, 100% { opacity: 0; transform: scale(1.3); }
+}
+@keyframes badgeUp {
+  0%, 54% { opacity: 0; transform: translateY(6px); }
+  64%, 82% { opacity: 1; transform: translateY(0); }
+  90%, 100% { opacity: 0; transform: translateY(-4px); }
+}
+@keyframes knobTurn {
+  0%, 24% { transform: rotate(0deg); }
+  32%, 72% { transform: rotate(18deg); }
+  82%, 100% { transform: rotate(0deg); }
+}
+.cbl { animation: cableIn 8s cubic-bezier(0.4,0,0.2,1) infinite; }
+.led { animation: ledOn 8s ease-in-out infinite; }
+.w1 { animation: wave1 8s ease-in-out infinite; transform-origin:160px 190px; transform-box:fill-box; }
+.w2 { animation: wave2 8s ease-in-out infinite; transform-origin:160px 190px; transform-box:fill-box; }
+.bdg { animation: badgeUp 8s ease-in-out infinite; }
+.knb { animation: knobTurn 8s ease-in-out infinite; transform-origin:238px 165px; transform-box:fill-box; }
+`;
 
 export default function DacConnect() {
   const navigate = useNavigate();
-  const { connected, selectedDac, selectedDacId, selectDac, connectDac } = useMvpFlow();
+  const { connectDac, connected, connectedDeviceName } = useMvpFlow();
+  const [pairing, setPairing] = useState(false);
+  const [status, setStatus] = useState<"idle" | "done" | "error">("idle");
+  const [errorMsg, setErrorMsg] = useState("");
 
-  const activeDacId = selectedDacId ?? selectedDac.id;
-
-  const openPermissionStep = () => {
-    if (!selectedDacId) {
-      selectDac(selectedDac.id);
+  async function handleConnectClick() {
+    setPairing(true);
+    setStatus("idle");
+    clearEqCache();
+    const browser = navigator as any;
+    let dev: any = null;
+    if (browser.usb?.getDevices) {
+      try { const arr = await browser.usb.getDevices(); if (arr.length > 0) dev = arr[0]; } catch {}
     }
-
-    navigate("/connect-dac/pair");
-  };
-
-  const enterDemoMode = () => {
-    connectDac(selectedDac.id);
-    navigate("/headphones");
-  };
-
-  const [remoteHeadphones, setRemoteHeadphones] = useState<any[] | null>(null)
-  const [loadingRemote, setLoadingRemote] = useState(false)
-  const [remoteError, setRemoteError] = useState<string | null>(null)
-
-  useEffect(() => {
-    let mounted = true
-    async function load() {
-      setLoadingRemote(true)
-      try {
-        const data = await getHeadphones()
-        if (!mounted) return
-        setRemoteHeadphones(data.data || data)
-      } catch (e: any) {
-        setRemoteError(e?.message || String(e))
-      } finally {
-        setLoadingRemote(false)
-      }
+    if (!dev && browser.usb?.requestDevice) {
+      try { dev = await browser.usb.requestDevice({ filters: [{ classCode: 0x01 }] }); } catch {}
     }
-    load()
-    return () => {
-      mounted = false
+    if (dev) {
+      setDevice(dev);
+      connectDac(undefined, dev.productName || "Audio Device");
+      setPairing(false);
+      setStatus("done");
+      setTimeout(() => navigate("/dashboard"), 600);
+    } else {
+      setPairing(false);
+      setStatus("error");
+      setErrorMsg("No device selected. Make sure your DAC is plugged in via USB and appears in the browser popup.");
     }
-  }, [])
+  }
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-[#050B22] text-white">
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(59,130,246,0.22),transparent_30%),radial-gradient(circle_at_top_right,rgba(249,115,22,0.16),transparent_25%),linear-gradient(135deg,#020617_0%,#08112d_48%,#031a3a_100%)]" />
-      <div className="absolute inset-0 opacity-25 [background-image:linear-gradient(rgba(255,255,255,0.08)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.08)_1px,transparent_1px)] [background-size:72px_72px]" />
-      <div className="relative mx-auto flex min-h-screen max-w-7xl flex-col px-4 py-5 sm:px-6 lg:px-8">
-        <header className="flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-white/10 shadow-lg shadow-blue-500/20">
-              <Radio className="h-5 w-5 text-sky-300" />
-            </div>
-            <div>
-              <p className="text-[10px] uppercase tracking-[0.35em] text-slate-400">
-                DAC Connection
+    <div className="min-h-screen bg-[#0F172A] text-white flex flex-col overflow-x-hidden" style={{ backgroundColor: "#0F172A" }}>
+      <div className="fixed inset-0 pointer-events-none" style={{ background: "radial-gradient(ellipse at top left,rgba(99,102,241,0.06),transparent 50%),radial-gradient(ellipse at bottom right,rgba(139,92,246,0.04),transparent 50%)" }} />
+      <div className="relative mx-auto w-full max-w-7xl px-6 py-6 flex-1 flex flex-col">
+
+        <div className="relative overflow-hidden rounded-3xl border border-white/[0.06] bg-gradient-to-br from-white/[0.04] to-white/[0.01] backdrop-blur-sm mb-6">
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_30%_40%,rgba(59,130,246,0.08),transparent_60%),radial-gradient(ellipse_at_80%_80%,rgba(139,92,246,0.04),transparent_50%)] pointer-events-none" />
+          <div className="relative flex flex-col lg:flex-row items-center gap-6 px-8 py-8 lg:py-10 lg:px-10">
+            <div className="flex-1 min-w-0 z-10">
+              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-emerald-500/20 bg-emerald-500/10 text-emerald-400 text-[11px] font-medium tracking-wide mb-5">
+                <Shield className="h-3.5 w-3.5" />
+                Audio Output Devices Only
+              </div>
+              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-white leading-[1.1]">
+                Connect Your
+                <br />
+                <span className="bg-gradient-to-r from-blue-400 via-indigo-400 to-purple-400 bg-clip-text text-transparent">
+                  Audio Device
+                </span>
+              </h1>
+              <p className="mt-4 max-w-xl text-sm leading-relaxed text-white/50">
+                Pair your DAC or headphone amp via USB to unlock the full 10-band EQ.
               </p>
-              <h1 className="text-lg tracking-tight sm:text-xl">Choose device</h1>
+
+              <div className="mt-6 flex flex-wrap gap-3">
+                {pairing ? (
+                  <div className="inline-flex items-center gap-2.5 px-5 py-3 rounded-xl bg-white/[0.06] border border-white/[0.08] text-sm text-white/60">
+                    <Loader className="h-4 w-4 animate-spin" />
+                    Opening browser pairing dialog...
+                  </div>
+                ) : status === "done" ? (
+                  <div className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-sm text-emerald-400">
+                    <Check className="h-4 w-4" />
+                    Paired successfully!
+                  </div>
+                ) : (
+                  <button
+                    onClick={handleConnectClick}
+                    className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-3 text-sm font-medium text-white shadow-lg shadow-blue-600/20 transition-all hover:from-blue-500 hover:to-indigo-500 hover:shadow-blue-500/25 active:scale-[0.97]"
+                  >
+                    <Sparkles className="h-4 w-4" />
+                    Connect Device
+                  </button>
+                )}
+              </div>
+
+              {!connected && !pairing && status !== "done" && (
+                <div className="mt-4 flex items-start gap-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 px-4 py-3 max-w-xl">
+                  <span className="mt-0.5 h-4 w-4 shrink-0 text-amber-400 text-sm">ⓘ</span>
+                  <p className="text-sm text-amber-300">No device selected. Make sure your DAC is plugged in via USB and appears in the browser popup.</p>
+                </div>
+              )}
+
+              {status === "error" && (
+                <div className="mt-4 flex items-start gap-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20 px-4 py-3 max-w-xl">
+                  <X className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+                  <p className="text-sm text-rose-300">{errorMsg}</p>
+                </div>
+              )}
+            </div>
+
+            <div className="relative w-64 h-64 lg:w-72 lg:h-72 shrink-0 z-10">
+              <div className="absolute inset-0 rounded-full bg-blue-500/[0.04] blur-3xl" />
+              <svg viewBox="0 0 320 320" fill="none" className="relative w-full h-full">
+                <defs>
+                  <linearGradient id="dacBodyGrad" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stopColor="#1E293B" />
+                    <stop offset="100%" stopColor="#0F172A" />
+                  </linearGradient>
+                  <linearGradient id="dacHighlight" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="rgba(255,255,255,0.08)" />
+                    <stop offset="100%" stopColor="rgba(255,255,255,0.01)" />
+                  </linearGradient>
+                  <radialGradient id="ledGlowGrad" cx="0.5" cy="0.5" r="0.5">
+                    <stop offset="0%" stopColor="#93C5FD" />
+                    <stop offset="40%" stopColor="#3B82F6" />
+                    <stop offset="100%" stopColor="#3B82F6" stopOpacity="0" />
+                  </radialGradient>
+                  <filter id="shadowF">
+                    <feDropShadow dx="0" dy="6" stdDeviation="12" floodColor="rgba(0,0,0,0.5)" />
+                  </filter>
+                  <filter id="glowF">
+                    <feGaussianBlur stdDeviation="3" result="b" />
+                    <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
+                  </filter>
+                  <style>{SVG_STYLES}</style>
+                </defs>
+                <g className="w1">
+                  <path d="M160 170 q-30-40-80-30" stroke="rgba(96,165,250,0.35)" strokeWidth="2" fill="none" strokeLinecap="round" />
+                  <path d="M160 170 q30-40 80-30" stroke="rgba(96,165,250,0.35)" strokeWidth="2" fill="none" strokeLinecap="round" />
+                </g>
+                <g className="w2">
+                  <path d="M160 170 q-40-50-100-35" stroke="rgba(139,92,246,0.25)" strokeWidth="1.5" fill="none" strokeLinecap="round" />
+                  <path d="M160 170 q40-50 100-35" stroke="rgba(139,92,246,0.25)" strokeWidth="1.5" fill="none" strokeLinecap="round" />
+                </g>
+                <g className="cbl">
+                  <path d="M0 164 q25-3 48 0" stroke="#475569" strokeWidth="3.5" fill="none" />
+                  <rect x="44" y="159" width="16" height="10" rx="2" fill="#94A3B8" />
+                  <rect x="60" y="161" width="5" height="6" rx="1" fill="#F59E0B" />
+                  <rect x="56" y="161" width="4" height="6" rx="0.5" fill="#1E293B" />
+                </g>
+                <rect x="58" y="120" width="204" height="90" rx="20" fill="url(#dacBodyGrad)" stroke="rgba(255,255,255,0.06)" filter="url(#shadowF)" />
+                <rect x="58" y="120" width="204" height="90" rx="20" fill="url(#dacHighlight)" />
+                <rect x="50" y="159" width="12" height="12" rx="3" fill="#0F172A" stroke="rgba(255,255,255,0.08)" strokeWidth="1" />
+                <circle cx="160" cy="130" r="8" fill="url(#ledGlowGrad)" className="led" filter="url(#glowF)" />
+                <circle cx="160" cy="130" r="3" fill="#93C5FD" className="led" />
+                <text x="172" y="133" fill="#3B82F6" fontSize="8" fontFamily="system-ui,sans-serif" letterSpacing="1.5" fontWeight="600">LINK</text>
+                <g className="knb">
+                  <circle cx="238" cy="165" r="17" fill="#1E293B" stroke="rgba(255,255,255,0.06)" strokeWidth="1" />
+                  <circle cx="238" cy="165" r="12" fill="none" stroke="rgba(255,255,255,0.04)" strokeWidth="1" />
+                  <line x1="238" y1="152" x2="238" y2="161" stroke="rgba(255,255,255,0.3)" strokeWidth="1.5" strokeLinecap="round" />
+                  <circle cx="238" cy="152" r="1.5" fill="rgba(255,255,255,0.1)" />
+                  <circle cx="247" cy="165" r="1.5" fill="rgba(255,255,255,0.1)" />
+                  <circle cx="238" cy="178" r="1.5" fill="rgba(255,255,255,0.1)" />
+                  <circle cx="229" cy="165" r="1.5" fill="rgba(255,255,255,0.1)" />
+                </g>
+                <text x="160" y="179" textAnchor="middle" fill="rgba(255,255,255,0.1)" fontSize="10" fontFamily="system-ui,sans-serif" fontWeight="700" letterSpacing="3.5">DAC</text>
+                <g className="bdg">
+                  <rect x="240" y="114" width="62" height="22" rx="11" fill="rgba(16,185,129,0.12)" stroke="rgba(16,185,129,0.25)" strokeWidth="1" />
+                  <text x="247" y="129" fill="#34D399" fontSize="10" fontFamily="system-ui,sans-serif" fontWeight="600">{">"} Connected</text>
+                </g>
+              </svg>
             </div>
           </div>
+        </div>
 
-          <div className="flex items-center gap-2">
-            <Badge
-              variant={connected ? "secondary" : "outline"}
-              className="rounded-full border-white/15 bg-white/10 px-3 py-1 text-white"
-            >
-              {connected ? "Connected" : "Not connected"}
-            </Badge>
-            <Badge
-              variant="outline"
-              className="rounded-full border-white/15 bg-white/5 px-3 py-1 text-slate-200"
-            >
-              Step 1 of 2
-            </Badge>
+        {connected && connectedDeviceName && (
+          <div className="rounded-3xl border border-emerald-500/20 bg-gradient-to-br from-emerald-500/[0.04] to-emerald-500/[0.01] backdrop-blur-sm p-6 lg:p-8 mb-6">
+            <div className="flex items-center gap-4">
+              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500/20 to-emerald-500/10 border border-emerald-500/20">
+                <Radio className="h-7 w-7 text-emerald-400" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-[10px] uppercase tracking-[0.3em] text-emerald-400/60 mb-1">Connected DAC</p>
+                <h2 className="text-xl font-semibold text-white">{connectedDeviceName}</h2>
+              </div>
+              <div className="flex items-center gap-2 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1.5">
+                <span className="inline-block h-2 w-2 rounded-full bg-emerald-400" />
+                <span className="text-xs font-medium text-emerald-400">Live</span>
+              </div>
+            </div>
           </div>
-        </header>
+        )}
 
-        <main className="flex flex-1 items-center pt-8">
-          <div className="grid w-full gap-8 xl:grid-cols-[1.05fr_0.95fr]">
-            <section className="space-y-6">
-              <div className="max-w-2xl rounded-[36px] border border-white/10 bg-white/8 p-6 backdrop-blur-2xl shadow-[0_24px_80px_rgba(0,0,0,0.35)]">
-                <p className="text-xs uppercase tracking-[0.35em] text-sky-200/80">
-                  Add DAC
-                </p>
-                <h2 className="mt-3 text-4xl tracking-tight sm:text-5xl">
-                  Pick the DAC you want to control.
-                </h2>
-                <p className="mt-4 max-w-xl text-sm leading-6 text-slate-300 sm:text-base">
-                  This page is the hardware entry point. Select the device first, then open
-                  browser permission on the next screen so the app can talk to the DAC.
-                </p>
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-3">
-                <InfoTile icon={<Usb className="h-4 w-4" />} label="USB" value="Control link" />
-                <InfoTile
-                  icon={<ShieldCheck className="h-4 w-4" />}
-                  label="HID"
-                  value="Browser permission"
-                />
-                <InfoTile
-                  icon={<Cable className="h-4 w-4" />}
-                  label="Demo"
-                  value="Preview without hardware"
-                />
-              </div>
-
-              <div className="rounded-[28px] border border-white/10 bg-slate-950/55 p-5 backdrop-blur-xl">
-                <p className="text-xs uppercase tracking-[0.35em] text-slate-400">
-                  Notes
-                </p>
-                <div className="mt-4 space-y-3">
-                  {DAC_HELP_NOTES.map((note) => (
-                    <div
-                      key={note}
-                      className="flex items-start gap-3 rounded-2xl border border-white/10 bg-white/5 px-4 py-3"
-                    >
-                      <div className="mt-0.5 flex h-6 w-6 items-center justify-center rounded-full bg-sky-400/15 text-sky-200">
-                        <Check className="h-3.5 w-3.5" />
-                      </div>
-                      <p className="text-sm leading-relaxed text-slate-300">{note}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </section>
-
-            <section className="rounded-[36px] border border-white/10 bg-slate-950/55 p-5 shadow-[0_24px_100px_rgba(0,0,0,0.38)] backdrop-blur-2xl">
-              <div className="relative overflow-hidden rounded-[28px] border border-white/10 bg-white/8 p-6">
-                <div className={`absolute inset-0 bg-gradient-to-br ${selectedDac.accentClass} opacity-80`} />
-                <div className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-white/10 blur-3xl" />
-                <div className="relative">
-                  <div className="flex items-start justify-between gap-4">
-                    <div>
-                      <p className="text-[10px] uppercase tracking-[0.35em] text-slate-300">
-                        Selected DAC
-                      </p>
-                      <h3 className="mt-2 text-3xl tracking-tight">{selectedDac.name}</h3>
-                      <p className="mt-2 max-w-md text-sm leading-6 text-slate-200/90">
-                        {selectedDac.description}
-                      </p>
-                    </div>
-                    <div className="flex h-16 w-16 items-center justify-center rounded-full border border-white/15 bg-black/20">
-                      <Radio className="h-8 w-8 text-white" />
-                    </div>
-                  </div>
-
-                  <div className="mt-6 grid gap-3 sm:grid-cols-3">
-                    <MiniStat label="Model" value={selectedDac.model} />
-                    <MiniStat label="Status" value={selectedDac.status} />
-                    <MiniStat label="Link" value={selectedDac.connection} />
-                  </div>
-
-                  <div className="mt-6 rounded-[24px] border border-white/10 bg-slate-950/70 p-4">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <p className="text-xs uppercase tracking-[0.3em] text-slate-400">
-                          Hardware preview
-                        </p>
-                        <p className="mt-1 text-sm text-slate-200">Simulated front panel</p>
-                      </div>
-                      <div className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-slate-200">
-                        {selectedDacId ?? selectedDac.id}
-                      </div>
-                    </div>
-
-                    <div className="mt-4 flex items-center gap-4">
-                      <div className="flex h-28 w-28 items-center justify-center rounded-[28px] border border-white/10 bg-gradient-to-br from-white/12 to-white/5 shadow-inner">
-                        <div className="flex h-18 w-18 items-center justify-center rounded-full border border-white/10 bg-black/25">
-                          <div className="h-10 w-10 rounded-full border border-slate-200/20 bg-[radial-gradient(circle_at_30%_30%,rgba(255,255,255,0.9),rgba(255,255,255,0.18)_30%,rgba(255,255,255,0.04)_60%,rgba(255,255,255,0.12)_100%)] shadow-[inset_0_0_20px_rgba(255,255,255,0.18)]" />
-                        </div>
-                      </div>
-                      <div className="flex-1 space-y-3">
-                        <div className="h-3 rounded-full bg-white/10">
-                          <div
-                            className="h-full rounded-full bg-emerald-400/80"
-                            style={{ width: "72%" }}
-                          />
-                        </div>
-                        <div className="grid grid-cols-3 gap-2">
-                          <div className="rounded-2xl border border-white/10 bg-white/5 px-3 py-2 text-xs text-slate-300">
-                            USB
-                          </div>
-                          <div className="rounded-2xl border border-white/10 bg-white/5 px-3 py-2 text-xs text-slate-300">
-                            HID
-                          </div>
-                          <div className="rounded-2xl border border-white/10 bg-white/5 px-3 py-2 text-xs text-slate-300">
-                            Ready
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-5 space-y-3">
-                <p className="text-xs uppercase tracking-[0.35em] text-slate-400">
-                  Available devices
-                </p>
-                {/* Remote headphones preview (from backend) */}
-                <div className="mb-4 rounded-md border border-white/8 bg-black/10 p-3 text-sm text-slate-200">
-                  <div className="flex items-center justify-between">
-                    <div className="text-xs uppercase text-slate-400">Remote headphones</div>
-                    <div className="text-xs text-slate-300">Source: API</div>
-                  </div>
-                  <div className="mt-2">
-                    {loadingRemote && <div>Loading...</div>}
-                    {remoteError && <div className="text-rose-400">{remoteError}</div>}
-                    {!loadingRemote && !remoteError && remoteHeadphones && (
-                      <ul className="mt-2 max-h-40 overflow-auto space-y-2">
-                        {remoteHeadphones.map((h) => (
-                          <li key={h.id} className="flex items-center justify-between rounded-md bg-white/3 px-3 py-2">
-                            <div>
-                              <div className="text-sm font-medium">{h.brand} {h.model}</div>
-                              <div className="text-xs text-slate-300">{h.type}</div>
-                            </div>
-                            <div className="text-xs text-slate-300">id: {h.id.slice(0,6)}</div>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                    {!loadingRemote && !remoteHeadphones && !remoteError && (
-                      <div className="text-xs text-slate-400">No remote data</div>
-                    )}
-                  </div>
-                </div>
-                {DAC_DEVICES.map((dac) => {
-                  const isActive = dac.id === activeDacId;
-
-                  return (
-                    <button
-                      key={dac.id}
-                      onClick={() => selectDac(dac.id)}
-                      className={`w-full rounded-[24px] border p-4 text-left transition-all duration-200 ${
-                        isActive
-                          ? "border-sky-400/40 bg-white/10 shadow-[0_0_0_1px_rgba(96,165,250,0.3)]"
-                          : "border-white/10 bg-white/5 hover:border-white/20 hover:bg-white/8"
-                      }`}
-                    >
-                      <div className="flex items-start justify-between gap-4">
-                        <div>
-                          <p className="text-lg">{dac.name}</p>
-                          <p className="mt-1 text-sm text-slate-300">{dac.model}</p>
-                        </div>
-                        <Badge
-                          variant={isActive ? "secondary" : "outline"}
-                          className="border-white/10 bg-white/10 text-white"
-                        >
-                          {dac.status}
-                        </Badge>
-                      </div>
-                      <p className="mt-3 text-sm leading-6 text-slate-300">{dac.description}</p>
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        <span className="rounded-full border border-white/10 bg-black/20 px-3 py-1 text-[11px] text-slate-200">
-                          {dac.connection}
-                        </span>
-                        {isActive && (
-                          <span className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-[11px] text-emerald-200">
-                            Selected
-                          </span>
-                        )}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-                <Button
-                  className="h-12 flex-1 rounded-2xl bg-sky-500 text-slate-950 hover:bg-sky-400"
-                  onClick={openPermissionStep}
-                >
-                  <Plus className="h-4 w-4" />
-                  Add Device
-                  <ChevronRight className="h-4 w-4" />
-                </Button>
-                <Button
-                  variant="outline"
-                  className="h-12 flex-1 rounded-2xl border-white/15 bg-white/5 text-white hover:bg-white/10 hover:text-white"
-                  onClick={enterDemoMode}
-                >
-                  Enter Demo Mode
-                </Button>
-              </div>
-
-              <button
-                onClick={() => navigate("/")}
-                className="mt-4 flex items-center gap-2 text-sm text-slate-300 transition-colors hover:text-white"
-              >
-                <ArrowLeft className="h-4 w-4" />
-                Back to Dashboard
-              </button>
-            </section>
-          </div>
-        </main>
+        <div className="flex flex-wrap items-center justify-center gap-4 text-xs text-white/30">
+          <span className="flex items-center gap-1.5">
+            <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-400/60" />
+            Connected via WebUSB
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="inline-block h-1.5 w-1.5 rounded-full bg-blue-400/60" />
+            Audio class filter active
+          </span>
+        </div>
       </div>
-    </div>
-  );
-}
-
-function InfoTile({
-  icon,
-  label,
-  value,
-}: {
-  icon: ReactNode;
-  label: string;
-  value: string;
-}) {
-  return (
-    <div className="rounded-[24px] border border-white/10 bg-white/8 p-4 backdrop-blur-xl">
-      <div className="flex items-center gap-2 text-xs uppercase tracking-[0.3em] text-slate-400">
-        <span className="text-sky-300">{icon}</span>
-        <span>{label}</span>
-      </div>
-      <p className="mt-3 text-sm text-slate-100">{value}</p>
-    </div>
-  );
-}
-
-function MiniStat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-[20px] border border-white/10 bg-black/20 px-4 py-3">
-      <p className="text-[10px] uppercase tracking-[0.3em] text-slate-400">{label}</p>
-      <p className="mt-2 text-sm leading-5 text-slate-100">{value}</p>
     </div>
   );
 }

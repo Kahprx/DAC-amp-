@@ -15,7 +15,7 @@ export default function AppLayout() {
   const { connected, selectedDac, selectedHeadphone, selectedPreset, lastSavedAt } =
     useMvpFlow();
 
-  if (pathname.startsWith("/connect-dac")) {
+  if (pathname === "/" || pathname.startsWith("/connect-dac")) {
     return <Outlet />;
   }
 

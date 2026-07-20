@@ -14,8 +14,8 @@ export type NavItem = {
 };
 
 export const NAV_ITEMS: NavItem[] = [
-  { path: "/", icon: Home, label: "Dashboard" },
-  { path: "/connect-dac", icon: Radio, label: "Connect" },
+  { path: "/dashboard", icon: Home, label: "Dashboard" },
+  { path: "/", icon: Radio, label: "Connect" },
   { path: "/headphones", icon: Headphones, label: "Headphones" },
   { path: "/presets", icon: Sparkles, label: "Presets" },
   { path: "/eq", icon: SlidersHorizontal, label: "EQ" },

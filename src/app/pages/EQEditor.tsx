@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { useNavigate } from "react-router";
-import { ArrowLeft, RotateCcw, Save } from "lucide-react";
+import { ArrowLeft, RotateCcw, Save, Loader2, X } from "lucide-react";
 import { AreaChart, Area, XAxis, ResponsiveContainer, ReferenceLine } from "recharts";
 import { Button } from "../components/ui/button";
 import { EQ_BANDS } from "../data/audioData";
@@ -17,11 +18,38 @@ export default function EQEditor() {
   const { selectedHeadphone, selectedPreset, eqBands, setEqBand, resetEq, saveToDac } =
     useMvpFlow();
 
+  const [saving, setSaving] = useState(false);
+  const [status, setStatus] = useState<"idle" | "ok" | "error">("idle");
+  const [statusMsg, setStatusMsg] = useState("");
+
   const chartData = buildChartData(eqBands);
 
-  const handleSave = () => {
-    saveToDac();
-    navigate("/");
+  const handleApply = async () => {
+    setSaving(true);
+    setStatus("idle");
+    const result = await saveToDac();
+    setSaving(false);
+    if (result.ok) {
+      setStatus("ok");
+      setTimeout(() => setStatus("idle"), 1500);
+    } else {
+      setStatus("error");
+      setStatusMsg(result.error || "Failed to send EQ");
+    }
+  };
+
+  const handleSaveExit = async () => {
+    setSaving(true);
+    setStatus("idle");
+    const result = await saveToDac();
+    setSaving(false);
+    if (result.ok) {
+      setStatus("ok");
+      setTimeout(() => { setStatus("idle"); navigate("/dashboard"); }, 800);
+    } else {
+      setStatus("error");
+      setStatusMsg(result.error || "Failed to send EQ");
+    }
   };
 
   return (
@@ -43,139 +71,133 @@ export default function EQEditor() {
             </div>
           </div>
           <div className="flex gap-2">
-            <Button variant="outline" className="rounded-2xl" onClick={resetEq}>
+            <Button variant="outline" className="rounded-2xl" onClick={resetEq} disabled={saving}>
               <RotateCcw className="h-4 w-4" />
               Reset to preset
             </Button>
-            <Button className="rounded-2xl" onClick={handleSave}>
-              <Save className="h-4 w-4" />
-              Save To DAC
+            <Button variant="secondary" className="rounded-2xl" onClick={handleApply} disabled={saving}>
+              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+              Apply
+            </Button>
+            <Button className="rounded-2xl" onClick={handleSaveExit} disabled={saving}>
+              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+              Save & Exit
             </Button>
           </div>
         </div>
+
+        {status === "ok" && (
+          <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/20 px-4 py-3 text-sm text-emerald-300">
+            EQ applied successfully!
+          </div>
+        )}
+
+        {status === "error" && (
+          <div className="flex items-center gap-2 rounded-xl bg-rose-500/10 border border-rose-500/20 px-4 py-3 text-sm text-rose-300">
+            <X className="h-4 w-4 shrink-0" />
+            {statusMsg}
+          </div>
+        )}
 
         <div className="grid gap-6 xl:grid-cols-[360px_minmax(0,1fr)]">
           <aside className="space-y-4 lg:sticky lg:top-6 lg:self-start">
             <div className="rounded-3xl border border-border bg-card p-5">
               <p className="text-xs uppercase tracking-[0.35em] text-muted-foreground">
-                Current stack
+                Status
               </p>
-              <div className="mt-4 space-y-3">
-                <InfoRow label="Headphone" value={selectedHeadphone.name} />
-                <InfoRow label="Preset" value={selectedPreset.name} />
-                <InfoRow label="Bands" value="10 band EQ" />
-              </div>
+              <p className="mt-2 text-sm">
+                {selectedHeadphone.name}
+                <br />
+                {selectedPreset.name}
+              </p>
             </div>
 
-            <div className="rounded-3xl border border-border bg-card p-4">
-              <p className="mb-3 text-xs text-muted-foreground">Frequency response</p>
-              <div className="h-40">
+            <div className="rounded-3xl border border-border bg-card p-5">
+              <p className="text-xs uppercase tracking-[0.35em] text-muted-foreground">
+                Reset
+              </p>
+              <p className="mt-2 text-sm">
+                All EQ bands will be reset to the preset's default values.
+              </p>
+              <Button variant="outline" size="sm" className="mt-3 rounded-xl" onClick={resetEq}>
+                Reset to preset
+              </Button>
+            </div>
+          </aside>
+
+          <div className="space-y-4">
+            <div className="rounded-3xl border border-border bg-card p-5">
+              <div className="flex items-center justify-between">
+                <p className="text-xs uppercase tracking-[0.35em] text-muted-foreground">
+                  EQ Curve
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {selectedHeadphone.name} &middot; {selectedPreset.name}
+                </p>
+              </div>
+
+              <div className="mt-4 h-56 sm:h-64">
                 <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart
-                    data={chartData}
-                    margin={{ top: 4, right: 4, bottom: 0, left: -20 }}
-                  >
+                  <AreaChart data={chartData} margin={{ top: 10, right: 10, bottom: 10, left: -20 }}>
                     <defs>
-                      <linearGradient id="eqGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#1DB954" stopOpacity={0.3} />
-                        <stop offset="95%" stopColor="#1DB954" stopOpacity={0} />
+                      <linearGradient id="eqFill" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="hsl(var(--primary))" stopOpacity={0.15} />
+                        <stop offset="100%" stopColor="hsl(var(--primary))" stopOpacity={0.02} />
                       </linearGradient>
                     </defs>
-                    <ReferenceLine y={0} stroke="var(--border)" strokeDasharray="3 3" />
                     <XAxis
                       dataKey="freq"
-                      tick={{ fontSize: 10, fill: "var(--muted-foreground)" }}
-                      axisLine={false}
+                      tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }}
                       tickLine={false}
+                      axisLine={false}
+                      tickFormatter={(v) => `${v >= 1000 ? `${v / 1000}k` : v}`}
                     />
+                    <ReferenceLine y={0} stroke="hsl(var(--border))" strokeDasharray="3 3" />
                     <Area
                       type="monotone"
                       dataKey="db"
-                      stroke="#1DB954"
+                      stroke="hsl(var(--primary))"
                       strokeWidth={2}
-                      fill="url(#eqGrad)"
-                      dot={false}
+                      fill="url(#eqFill)"
                     />
                   </AreaChart>
                 </ResponsiveContainer>
               </div>
             </div>
-          </aside>
 
-          <section className="space-y-6">
-            <div className="rounded-3xl border border-border bg-card p-5">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                <div>
-                  <p className="text-xs uppercase tracking-[0.35em] text-muted-foreground">
-                    Manual EQ
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+              {EQ_BANDS.map((band, index) => (
+                <div
+                  key={band.id}
+                  className="rounded-2xl border border-border bg-card p-3 text-center"
+                >
+                  <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                    {band.freq >= 1000 ? `${band.freq / 1000}k` : band.freq}
                   </p>
-                  <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                    Use the 10-band curve to fine-tune the sound after selecting a preset.
+                  <p className="mt-1 text-lg font-semibold tabular-nums tracking-tight">
+                    {eqBands[index] > 0 ? "+" : ""}
+                    {eqBands[index].toFixed(1)}
                   </p>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <span className="rounded-full border border-border bg-background px-3 py-1 text-xs text-muted-foreground">
-                    {selectedPreset.name}
-                  </span>
-                  <span className="rounded-full border border-border bg-background px-3 py-1 text-xs text-muted-foreground">
-                    {selectedHeadphone.name}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div className="rounded-3xl border border-border bg-card p-5">
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5 xl:grid-cols-10">
-                {EQ_BANDS.map((band, index) => (
-                  <div
-                    key={band.freq}
-                    className="flex flex-col items-center gap-3 rounded-2xl border border-border/70 bg-background/60 p-3"
-                  >
-                    <span className="text-[10px] text-primary">
-                      {eqBands[index] > 0 ? "+" : ""}
-                      {eqBands[index]}
-                    </span>
-                    <div className="flex h-44 items-center justify-center">
-                      <input
-                        type="range"
-                        min={-12}
-                        max={12}
-                        step={0.5}
-                        value={eqBands[index]}
-                        onChange={(e) => setEqBand(index, parseFloat(e.target.value))}
-                        className="appearance-none cursor-pointer"
-                        style={{
-                          writingMode: "vertical-lr",
-                          direction: "rtl",
-                          width: "28px",
-                          height: "140px",
-                          WebkitAppearance: "slider-vertical",
-                          accentColor: "#1DB954",
-                        }}
-                      />
-                    </div>
-                    <span className="text-[10px] text-muted-foreground">{band.freq}</span>
+                  <div className="mt-2 space-y-1">
+                    <button
+                      onClick={() => setEqBand(index, Math.min(eqBands[index] + 1, 12))}
+                      className="flex h-7 w-full items-center justify-center rounded-lg bg-primary/10 text-xs text-primary hover:bg-primary/20"
+                    >
+                      +
+                    </button>
+                    <button
+                      onClick={() => setEqBand(index, Math.max(eqBands[index] - 1, -12))}
+                      className="flex h-7 w-full items-center justify-center rounded-lg bg-destructive/10 text-xs text-destructive hover:bg-destructive/20"
+                    >
+                      &minus;
+                    </button>
                   </div>
-                ))}
-              </div>
-              <div className="mt-4 flex justify-between text-[10px] text-muted-foreground">
-                <span>-12 dB</span>
-                <span>0 dB</span>
-                <span>+12 dB</span>
-              </div>
+                </div>
+              ))}
             </div>
-          </section>
+          </div>
         </div>
       </div>
-    </div>
-  );
-}
-
-function InfoRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex items-center justify-between px-1 py-2.5">
-      <span className="text-sm text-muted-foreground">{label}</span>
-      <span className="text-sm">{value}</span>
     </div>
   );
 }

@@ -9,31 +9,23 @@ type FlowState = {
   selectedPresetId: string | null;
   eqBands: number[];
   lastSavedAt: string | null;
+  connectedDeviceName: string | null;
 };
 
 type MvpFlowContextValue = FlowState & {
   selectedDac: DacDevice;
   selectedHeadphone: Headphone;
   selectedPreset: SoundProfile;
-  connectDac: (id?: string) => void;
+  connectDac: (id?: string, name?: string) => void;
   selectDac: (id: string) => void;
   selectHeadphone: (id: string) => void;
   selectPreset: (id: string) => void;
   setEqBand: (index: number, value: number) => void;
   resetEq: () => void;
-  saveToDac: () => void;
+  saveToDac: () => Promise<{ ok: boolean; error?: string }>;
 };
 
 const STORAGE_KEY = "dac-amp-mvp-flow";
-
-const DEFAULT_STATE: FlowState = {
-  connected: false,
-  selectedDacId: DAC_DEVICES[0].id,
-  selectedHeadphoneId: null,
-  selectedPresetId: null,
-  eqBands: Array.from({ length: EQ_BANDS.length }, () => 0),
-  lastSavedAt: null,
-};
 
 const getDacById = (id: string | null) =>
   DAC_DEVICES.find((dac) => dac.id === id) ?? DAC_DEVICES[0];
@@ -42,6 +34,16 @@ const getPresetById = (id: string | null) =>
   SOUND_PROFILES.find((preset) => preset.id === id) ?? SOUND_PROFILES[0];
 
 const clonePresetEq = (id: string | null) => [...getPresetById(id).eqShape];
+
+const DEFAULT_STATE: FlowState = {
+  connected: false,
+  selectedDacId: null,
+  selectedHeadphoneId: null,
+  selectedPresetId: null,
+  eqBands: clonePresetEq(null),
+  lastSavedAt: null,
+  connectedDeviceName: null,
+};
 
 function normalizeState(raw: Partial<FlowState> | null | undefined): FlowState {
   if (!raw) {
@@ -71,6 +73,7 @@ function normalizeState(raw: Partial<FlowState> | null | undefined): FlowState {
     selectedPresetId,
     eqBands,
     lastSavedAt: typeof raw.lastSavedAt === "string" ? raw.lastSavedAt : null,
+    connectedDeviceName: typeof raw.connectedDeviceName === "string" ? raw.connectedDeviceName : null,
   };
 }
 
@@ -115,12 +118,13 @@ export function MvpFlowProvider({ children }: { children: ReactNode }) {
     }));
   };
 
-  const connectDac = (id?: string) => {
+  const connectDac = (id?: string, name?: string) => {
     setState((prev) => {
       const nextDacId = id ?? prev.selectedDacId ?? DEFAULT_STATE.selectedDacId;
       return {
         ...prev,
         selectedDacId: nextDacId,
+        connectedDeviceName: name ?? prev.connectedDeviceName,
         connected: true,
       };
     });
@@ -153,12 +157,13 @@ export function MvpFlowProvider({ children }: { children: ReactNode }) {
     }));
   };
 
-  const saveToDac = () => {
-    setState((prev) => ({
-      ...prev,
-      connected: true,
-      lastSavedAt: new Date().toISOString(),
-    }));
+  const saveToDac = async () => {
+    const { sendEqToDevice } = await import("../utils/walkplayHid");
+    const result = await sendEqToDevice(state.eqBands);
+    if (result.ok) {
+      setState((prev) => ({ ...prev, connected: true, lastSavedAt: new Date().toISOString() }));
+    }
+    return result;
   };
 
   return (

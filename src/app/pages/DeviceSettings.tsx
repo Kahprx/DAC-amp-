@@ -13,7 +13,7 @@ export default function DeviceSettings() {
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-center gap-4">
             <button
-              onClick={() => navigate("/")}
+onClick={() => navigate("/dashboard")}
               className="flex h-10 w-10 items-center justify-center rounded-2xl border border-border bg-card transition-colors hover:border-primary/30"
             >
               <ArrowLeft className="h-5 w-5" />
@@ -75,7 +75,7 @@ export default function DeviceSettings() {
         </div>
 
         <div className="flex justify-end">
-          <Button className="rounded-2xl" onClick={() => navigate("/")}>
+          <Button className="rounded-2xl" onClick={() => navigate("/dashboard")}>
             Back to Dashboard
           </Button>
         </div>
