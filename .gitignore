@@ -12,3 +12,4 @@ env.local
 .env.*.local
 .env
 backend/.env
+backend/prisma/dev.db
