@@ -1,39 +1,55 @@
-import { createContext, useContext, useState, useEffect } from "react";
-import { RouterProvider } from "react-router";
-import { router } from "./routes";
-import { MvpFlowProvider } from "./state/mvpFlow";
+import { BrowserRouter, Routes, Route } from "react-router";
+import AppShell from "./components/layout/AppShell";
+import Login from "./pages/auth/Login";
+import Register from "./pages/auth/Register";
+import Dashboard from "./pages/Dashboard";
+import ProfileList from "./pages/Profiles/ProfileList";
+import SimpleMode from "./pages/Profiles/SimpleMode";
+import EQPage from "./pages/EQ";
+import Settings from "./pages/Settings";
+import Firmware from "./pages/Firmware";
+import Community from "./pages/Community";
+import Marketplace from "./pages/Marketplace";
+import AIAssistant from "./pages/AIAssistant";
+import Visualization from "./pages/Visualization";
+import DeviceSettings from "./pages/Device/DeviceSettings";
+import { useUIStore } from "./store/uiStore";
+import { useAuthStore } from "./store/authStore";
 
-export type Theme = "dark" | "light";
+function Router() {
+  const activeView = useUIStore((s) => s.activeView);
+  const setActiveView = useUIStore((s) => s.setActiveView);
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
 
-export const ThemeContext = createContext<{
-  theme: Theme;
-  toggleTheme: () => void;
-}>({ theme: "dark", toggleTheme: () => {} });
+  const pages: Record<string, React.ReactNode> = {
+    dashboard: <Dashboard />,
+    profiles: <ProfileList />,
+    simple: <SimpleMode />,
+    eq: <EQPage />,
+    spectrum: <EQPage />,
+    visualization: <Visualization />,
+    settings: <Settings />,
+    firmware: <Firmware />,
+    community: <Community />,
+    marketplace: <Marketplace />,
+    ai: <AIAssistant />,
+    device: <DeviceSettings />,
+  };
 
-export const useTheme = () => useContext(ThemeContext);
+  if (!isAuthenticated) {
+    if (activeView === "auth") return <Register />;
+    return <Login />;
+  }
+
+  return <AppShell>{pages[activeView] || <Dashboard />}</AppShell>;
+}
 
 export default function App() {
-  const [theme, setTheme] = useState<Theme>(() => {
-    return (localStorage.getItem("audio-theme") as Theme) ?? "dark";
-  });
-
-  useEffect(() => {
-    localStorage.setItem("audio-theme", theme);
-  }, [theme]);
-
-  const toggleTheme = () => setTheme((t) => (t === "dark" ? "light" : "dark"));
-
   return (
-    <ThemeContext.Provider value={{ theme, toggleTheme }}>
-      <MvpFlowProvider>
-        {/* MARKER-MAKE-KIT-INVOKED */}
-        <div
-          className={`${theme} min-h-screen bg-background text-foreground antialiased overflow-x-hidden`}
-          style={{ fontFamily: "'Figtree', system-ui, sans-serif" }}
-        >
-          <RouterProvider router={router} />
-        </div>
-      </MvpFlowProvider>
-    </ThemeContext.Provider>
+    <BrowserRouter>
+      <Routes>
+        <Route path="*" element={<Router />} />
+      </Routes>
+    </BrowserRouter>
   );
 }
